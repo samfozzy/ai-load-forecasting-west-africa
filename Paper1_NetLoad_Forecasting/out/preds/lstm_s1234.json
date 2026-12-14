@@ -1,0 +1,12 @@
+{
+ "model": "lstm",
+ "nwp": false,
+ "seed": 1234,
+ "params": 30291,
+ "epochs": 27,
+ "best_val": 0.05474138259887695,
+ "train_s": 13.763307809829712,
+ "infer_s": 0.02434539794921875,
+ "crossing_frac": 0.0,
+ "perm": null
+}

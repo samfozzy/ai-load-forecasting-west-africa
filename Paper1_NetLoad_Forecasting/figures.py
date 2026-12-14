@@ -207,7 +207,7 @@ ax = axs[1]
 fw = np.array(it["fut_mean"]); o = np.argsort(fw)
 ax.barh(range(len(fw)), fw[o], color=C[0], height=0.6)
 ax.set_yticks(range(len(fw))); ax.set_yticklabels([CAL_LABELS[i] for i in o])
-ax.set_xlabel("Mean decoder VSN weight (5 seeds)")
+ax.set_xlabel("Mean decoder VSN weight (10 seeds)")
 ax.set_title("(b) Decoder VSN weights", loc="left", fontsize=8.6)
 fig.tight_layout()
 save(fig, "figS1_vsn_time_resolved")

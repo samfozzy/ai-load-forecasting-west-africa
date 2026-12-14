@@ -1,0 +1,12 @@
+{
+ "model": "tft_novsn",
+ "nwp": false,
+ "seed": 1,
+ "params": 71475,
+ "epochs": 23,
+ "best_val": 0.04256388731300831,
+ "train_s": 20.13961100578308,
+ "infer_s": 0.04283428192138672,
+ "crossing_frac": 0.0,
+ "perm": null
+}

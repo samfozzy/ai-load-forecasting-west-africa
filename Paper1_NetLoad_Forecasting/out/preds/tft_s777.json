@@ -1,0 +1,12 @@
+{
+ "model": "tft",
+ "nwp": false,
+ "seed": 777,
+ "params": 110605,
+ "epochs": 19,
+ "best_val": 0.04444338008761406,
+ "train_s": 100.9000334739685,
+ "infer_s": 0.30347394943237305,
+ "crossing_frac": 0.0,
+ "perm": null
+}

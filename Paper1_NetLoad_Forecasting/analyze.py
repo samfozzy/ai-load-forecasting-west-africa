@@ -9,8 +9,17 @@ P = f"{OUT}/preds"
 R = {}
 
 
+P2 = f"{OUT}/exp2"
+
+
 def ld(tag):
-    return np.load(f"{P}/{tag}.npz", allow_pickle=True)
+    if os.path.exists(f"{P}/{tag}.npz"):
+        return np.load(f"{P}/{tag}.npz", allow_pickle=True)
+    return np.load(f"{P2}/{tag}.npz", allow_pickle=True)
+
+
+def has(tag):
+    return os.path.exists(f"{P}/{tag}.npz") or os.path.exists(f"{P2}/{tag}.npz")
 
 
 y = ld("persistence")["y"]
@@ -23,7 +32,9 @@ R["det"] = {k: point_metrics(v, y) for k, v in det.items()}
 point_models = {"XGBoost": "xgb", "XGBoost-Q (median)": "xgbq", "LSTM ablation": "lstm",
                 "TFT-lite w/o VSN": "tft_novsn", "TFT-lite w/o attention": "tft_noattn",
                 "TFT-lite": "tft", "XGBoost + NWP": "xgb_nwp", "XGBoost-Q + NWP": "xgbq_nwp",
-                "TFT-lite + NWP": "tft_nwp"}
+                "TFT-lite + NWP": "tft_nwp", "N-HiTS": "nf_nhits", "PatchTST": "nf_patchtst",
+                "Reference TFT": "nf_tft_ref", "XGBoost (tuned)": "xgbtuned",
+                "XGBoost (level-adjusted)": "xgblvl", "TFT-lite (level-adjusted)": "tftlvl"}
 
 
 def get_point(tag, s):
@@ -39,7 +50,7 @@ R["seeds"] = {}
 R["mean"] = {}
 avail = {}
 for name, tag in point_models.items():
-    ss = [s for s in SEEDS if os.path.exists(f"{P}/{tag}_s{s}.npz")]
+    ss = [s for s in SEEDS if has(f"{tag}_s{s}")]
     avail[name] = ss
     if not ss:
         continue
@@ -47,16 +58,18 @@ for name, tag in point_models.items():
     R["seeds"][name] = per
     R["mean"][name] = {m: [float(np.mean([per[s][m] for s in ss])),
                            float(np.std([per[s][m] for s in ss], ddof=1)) if len(ss) > 1 else 0.0]
-                       for m in ["RMSE", "MAE", "MAPE", "nRMSE"]}
+                       for m in ["RMSE", "MAE", "MAPE", "nRMSE", "R2"]}
     R["mean"][name]["n_seeds"] = len(ss)
 
 # ---------- probabilistic ----------
 prob_models = {"XGBoost-Q": "xgbq", "LSTM ablation": "lstm", "TFT-lite w/o VSN": "tft_novsn",
                "TFT-lite w/o attention": "tft_noattn", "TFT-lite": "tft",
-               "XGBoost-Q + NWP": "xgbq_nwp", "TFT-lite + NWP": "tft_nwp"}
+               "XGBoost-Q + NWP": "xgbq_nwp", "TFT-lite + NWP": "tft_nwp", "N-HiTS": "nf_nhits",
+               "PatchTST": "nf_patchtst", "Reference TFT": "nf_tft_ref", "XGBoost-Q (tuned)": "xgbtuned",
+               "XGBoost-Q (level-adjusted)": "xgblvl", "TFT-lite (level-adjusted)": "tftlvl"}
 R["prob"] = {}
 for name, tag in prob_models.items():
-    ss = [s for s in SEEDS if os.path.exists(f"{P}/{tag}_s{s}.npz")]
+    ss = [s for s in SEEDS if has(f"{tag}_s{s}")]
     if not ss:
         continue
     per = {s: prob_metrics(get_q(tag, s), y) for s in ss}
@@ -70,7 +83,10 @@ pairs = [("TFT-lite", "XGBoost"), ("TFT-lite", "LSTM ablation"), ("TFT-lite", "P
          ("TFT-lite", "Holt-Winters"), ("TFT-lite", "Seasonal naive (weekly)"), ("TFT-lite", "TFT-lite w/o VSN"),
          ("TFT-lite", "TFT-lite w/o attention"), ("XGBoost", "Persistence"),
          ("TFT-lite + NWP", "TFT-lite"), ("XGBoost + NWP", "XGBoost"),
-         ("TFT-lite + NWP", "XGBoost + NWP")]
+         ("TFT-lite + NWP", "XGBoost + NWP"), ("TFT-lite", "N-HiTS"), ("TFT-lite", "PatchTST"),
+         ("TFT-lite", "Reference TFT"), ("TFT-lite", "XGBoost (tuned)"),
+         ("TFT-lite", "XGBoost (level-adjusted)"), ("TFT-lite (level-adjusted)", "XGBoost (level-adjusted)"),
+         ("TFT-lite (level-adjusted)", "TFT-lite")]
 R["dm"] = {}
 for a, b in pairs:
     res = []
@@ -79,7 +95,7 @@ for a, b in pairs:
             if name in det:
                 return det[name]
             tag = point_models[name]
-            if not os.path.exists(f"{P}/{tag}_s{s}.npz"):
+            if not has(f"{tag}_s{s}"):
                 return None
             return get_point(tag, s)
         pa, pb = pred(a), pred(b)
@@ -99,7 +115,9 @@ for a, b in pairs:
 R["paired"] = {}
 for a, b in [("TFT-lite", "XGBoost"), ("TFT-lite", "LSTM ablation"),
              ("TFT-lite", "TFT-lite w/o VSN"), ("TFT-lite", "TFT-lite w/o attention"),
-             ("TFT-lite + NWP", "TFT-lite")]:
+             ("TFT-lite + NWP", "TFT-lite"), ("TFT-lite", "XGBoost (tuned)"),
+             ("TFT-lite", "XGBoost (level-adjusted)"), ("TFT-lite (level-adjusted)", "XGBoost (level-adjusted)"),
+             ("TFT-lite (level-adjusted)", "TFT-lite")]:
     if a in R["seeds"] and b in R["seeds"]:
         ss = sorted(set(R["seeds"][a]) & set(R["seeds"][b]))
         if len(ss) >= 2:
@@ -110,11 +128,37 @@ for a, b in [("TFT-lite", "XGBoost"), ("TFT-lite", "LSTM ablation"),
                                               wins_a=int((ra < rb).sum()),
                                               mean_diff=float((ra - rb).mean()))
 
+# ---------- moving-block bootstrap CI of the RMSE difference (seed-averaged) ----------
+R["bootstrap"] = {}
+rng_b = np.random.default_rng(1)
+for a_, b_ in [("TFT-lite", "XGBoost"), ("TFT-lite", "XGBoost (tuned)"), ("TFT-lite", "LSTM ablation"),
+               ("TFT-lite", "TFT-lite w/o VSN"), ("TFT-lite", "TFT-lite w/o attention"),
+               ("TFT-lite", "N-HiTS"), ("TFT-lite", "PatchTST"), ("TFT-lite", "Reference TFT"),
+               ("TFT-lite + NWP", "TFT-lite"), ("TFT-lite + NWP", "XGBoost + NWP"),
+               ("TFT-lite", "XGBoost (level-adjusted)"), ("TFT-lite (level-adjusted)", "XGBoost (level-adjusted)"),
+               ("TFT-lite (level-adjusted)", "TFT-lite")]:
+    ss = sorted(set(avail.get(a_, [])) & set(avail.get(b_, [])))
+    if not ss:
+        continue
+    ea = np.stack([(get_point(point_models[a_], s) - y) ** 2 for s in ss])   # seeds x days x 24
+    eb = np.stack([(get_point(point_models[b_], s) - y) ** 2 for s in ss])
+    n, blk = ea.shape[1], 7
+    diffs = []
+    for _ in range(2000):
+        starts = rng_b.integers(0, n - blk + 1, size=int(np.ceil(n / blk)))
+        idx = np.concatenate([np.arange(s0, s0 + blk) for s0 in starts])[:n]
+        ra = np.sqrt(ea[:, idx].mean((1, 2))); rb = np.sqrt(eb[:, idx].mean((1, 2)))
+        diffs.append((ra - rb).mean())
+    obs = float((np.sqrt(ea.mean((1, 2))) - np.sqrt(eb.mean((1, 2)))).mean())
+    R["bootstrap"][f"{a_} vs {b_}"] = dict(diff=obs, lo=float(np.percentile(diffs, 2.5)),
+                                           hi=float(np.percentile(diffs, 97.5)), n_seeds=len(ss))
+
 # ---------- per-horizon RMSE ----------
 R["per_hour"] = {}
 for name in ["Persistence", "Holt-Winters"]:
     R["per_hour"][name] = np.sqrt(((det[name] - y) ** 2).mean(0)).tolist()
-for name in ["XGBoost", "LSTM ablation", "TFT-lite", "TFT-lite + NWP", "XGBoost + NWP"]:
+for name in ["XGBoost", "LSTM ablation", "TFT-lite", "TFT-lite + NWP", "XGBoost + NWP", "N-HiTS",
+             "Reference TFT", "PatchTST"]:
     tag = point_models[name]
     ss = avail.get(name, [])
     if ss:
@@ -136,7 +180,7 @@ for tag, label in [("tft", "TFT-lite"), ("tft_nwp", "TFT-lite + NWP")]:
     R["interp"][label] = dict(hist_mean=ws.mean(0).tolist(), hist_sd=ws.std(0, ddof=1).tolist()
                               if len(ws) > 1 else None,
                               fut_mean=wf.mean(0).tolist(),
-                              hist_seed42=ws[SEEDS.index(42) if len(ws) == 5 else 0].tolist(),
+                              hist_seed42=ws[SEEDS.index(42) if len(ws) == len(SEEDS) else 0].tolist(),
                               spearman_mean=float(np.mean(rho)) if rho else None,
                               spearman_min=float(np.min(rho)) if rho else None)
     if os.path.exists(f"{P}/{tag}_s42.npz"):

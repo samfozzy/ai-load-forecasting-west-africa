@@ -12,7 +12,7 @@ CAL_FEATURES = ["hour_sin", "hour_cos", "dow_sin", "dow_cos", "month_sin", "mont
 CAL_LABELS = ["Hour (sin)", "Hour (cos)", "Weekday (sin)", "Weekday (cos)",
               "Month (sin)", "Month (cos)", "Weekend flag"]
 NWP_FEATURE = "ghi_fc_wm2"
-SEEDS = [7, 42, 123, 2024, 31415]
+SEEDS = [7, 42, 123, 2024, 31415, 1, 99, 777, 1234, 8888]
 QUANTILES = (0.1, 0.5, 0.9)
 
 
@@ -83,7 +83,8 @@ def point_metrics(p, y):
     e = p - y
     return dict(RMSE=float(np.sqrt(np.mean(e ** 2))), MAE=float(np.mean(np.abs(e))),
                 MAPE=float(100 * np.mean(np.abs(e) / np.maximum(np.abs(y), 1e-3))),
-                nRMSE=float(100 * np.sqrt(np.mean(e ** 2)) / np.mean(np.abs(y))))
+                nRMSE=float(100 * np.sqrt(np.mean(e ** 2)) / np.mean(np.abs(y))),
+                R2=float(1 - np.sum(e ** 2) / np.sum((y - y.mean()) ** 2)))
 
 
 def pinball(q_pred, y, qs=QUANTILES):
